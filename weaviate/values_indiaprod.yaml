@@ -83,7 +83,15 @@ updateStrategy:
   # and re-creating them in parallel all at once.
   # rollingUpdate:
   #   maxUnavailable: 100%
-resources: {}
+# India: requests so the scheduler counts Weaviate (it shares the high-compute pool with the
+# other ML pods); a limit so it cannot crowd them out. The index lives in memory, so raise
+# both as India clients add documents. GOMEMLIMIT (env) keeps Go under the limit.
+resources:
+  requests:
+    cpu: 100m
+    memory: 1Gi
+  limits:
+    memory: 4Gi
   # requests:
   #   cpu: '500m'
   #   memory: '300Mi'
@@ -326,6 +334,7 @@ env:
   # Set a MEM limit for the Weaviate Pod so it can help you both increase GC-related
   # performance as well as avoid GC-related out-of-memory (“OOM”) situations
   # GOMEMLIMIT: 6GiB
+  GOMEMLIMIT: 3GiB
 
   # Maximum results Weaviate can query with/without pagination
   # NOTE: Affects performance, do NOT set to a very high value.
