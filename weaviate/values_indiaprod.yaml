@@ -500,7 +500,14 @@ backups:
     #   AWS_SECRET_ACCESS_KEY: name-of-the-k8s-secret-containing-the-key
 
   gcs:
-    # India: no backup bucket or Google key Secret yet; the instance starts empty.
+    # India: OFF FOR NOW, on purpose. Turn on before India holds client data that would be
+    # costly to re-index. All three steps are needed:
+    #   1. DevOps add the Google key Secret weaviate-google-credentials in namespace
+    #      weaviate1-29 (with enabled: true and no Secret, the pod cannot start).
+    #   2. Here: enabled: true, and BACKUP_GCS_PATH: indiaprod below. The backup job names
+    #      backups backup_<date>, so a bucket shared with the US needs its own folder.
+    #   3. In k8s-config, run ai-assist-backup-cronjob (and ai-assist-delete-backup-cronjob)
+    #      in India, pointed at this instance; the India ai-assist overlay deletes them today.
     enabled: false
     envconfig:
       # Configure bucket where backups should be saved, this setting is mandatory
