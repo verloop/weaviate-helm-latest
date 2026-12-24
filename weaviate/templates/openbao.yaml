@@ -30,9 +30,9 @@ spec:
       - objectName: CLUSTER_BASIC_AUTH_USERNAME
         secretPath: {{ required "openbao.secretPath" .Values.openbao.secretPath }}
         secretKey: username
-        filePermission: "0444"
+        filePermission: 0444
       - objectName: CLUSTER_BASIC_AUTH_PASSWORD
         secretPath: {{ .Values.openbao.secretPath }}
         secretKey: password
-        filePermission: "0444"
+        filePermission: 0444
 {{- end }}
