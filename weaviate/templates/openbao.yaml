@@ -1,0 +1,38 @@
+{{- if and .Values.openbao .Values.openbao.enabled }}
+{{- /*
+OpenBao: the cluster API basic-auth comes from OpenBao (kv path openbao.secretPath) as in-memory files
+through the Secrets Store CSI driver; no Kubernetes Secret. Needs an OpenBao role (openbao.roleName,
+auth/kubernetes) bound to the ServiceAccount below, with a policy that can read openbao.secretPath.
+Sync wave -1: Argo CD creates these before the StatefulSet.
+*/}}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ required "openbao.enabled needs serviceAccountName" .Values.serviceAccountName }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+automountServiceAccountToken: false
+---
+apiVersion: secrets-store.csi.x-k8s.io/v1
+kind: SecretProviderClass
+metadata:
+  name: weaviate
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  provider: openbao
+  parameters:
+    roleName: {{ required "openbao.roleName" .Values.openbao.roleName | quote }}
+    vaultAddress: {{ required "openbao.address" .Values.openbao.address | quote }}
+    vaultCACertPath: {{ required "openbao.caCertPath" .Values.openbao.caCertPath | quote }}
+    audience: openbao
+    objects: |
+      - objectName: CLUSTER_BASIC_AUTH_USERNAME
+        secretPath: {{ required "openbao.secretPath" .Values.openbao.secretPath }}
+        secretKey: username
+        filePermission: "0444"
+      - objectName: CLUSTER_BASIC_AUTH_PASSWORD
+        secretPath: {{ .Values.openbao.secretPath }}
+        secretKey: password
+        filePermission: "0444"
+{{- end }}

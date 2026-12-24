@@ -36,6 +36,9 @@ spec:
       {{- else if and (index .Values "backups" "s3" "enabled") (index .Values "backups" "s3" "serviceAccountName") }} # for backwards compatibility
       serviceAccountName: {{ .Values.backups.s3.serviceAccountName }}
       {{- end }}
+      {{- if (and .Values.openbao .Values.openbao.enabled) }}
+      automountServiceAccountToken: false
+      {{- end }}
       terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
       {{- include "image.pullSecrets" (dict "pullSecrets" $.Values.image.pullSecrets) | nindent 6 }}
       {{- include "pod.priorityClassName" ( dict "global" $.Values.globalPriorityClassName "priorityClassName" .Values.priorityClassName) | nindent 6 }}
@@ -74,8 +77,14 @@ spec:
       - name: weaviate
         image: '{{ .Values.image.registry }}/{{ .Values.image.repo }}:{{ .Values.image.tag }}'
         imagePullPolicy: {{ .Values.image.pullPolicy }}
+        {{- if (and .Values.openbao .Values.openbao.enabled) }}
+        {{- /* OpenBao: export each file in /var/run/secrets/openbao as an env var, then start weaviate */}}
+        {{- $wrap := `for f in /var/run/secrets/openbao/*; do v="$(cat "$f"; printf x)"; export "${f##*/}=${v%x}"; done; exec "$@"` }}
+        command: {{ concat (list "/bin/sh" "-c" $wrap "--") (required "openbao.enabled needs .Values.command" .Values.command) | toYaml | nindent 10 }}
+        {{- else }}
         {{- with .Values.command }}
         command: {{ toYaml . | nindent 10 }}
+        {{- end }}
         {{- end }}
         {{- with .Values.args }}
         args: {{ toYaml . | nindent 10 }}
@@ -96,6 +105,7 @@ spec:
                 key: {{ $key | quote }}
           {{- end }}
           {{- end }}
+          {{- if not (and .Values.openbao .Values.openbao.enabled) }}
           - name: CLUSTER_BASIC_AUTH_USERNAME
             valueFrom:
               secretKeyRef:
@@ -106,6 +116,7 @@ spec:
               secretKeyRef:
                 name: weaviate-cluster-api-basic-auth
                 key: password
+          {{- end }}
           - name: PERSISTENCE_DATA_PATH
             value: '/var/lib/weaviate'
           - name: DEFAULT_VECTORIZER_MODULE
@@ -454,6 +465,11 @@ spec:
             mountPath: /weaviate-config
           - name: weaviate-data
             mountPath: /var/lib/weaviate
+          {{- if (and .Values.openbao .Values.openbao.enabled) }}
+          - name: openbao-secrets
+            mountPath: /var/run/secrets/openbao
+            readOnly: true
+          {{- end }}
           {{- if index .Values "backups" "gcs" "enabled" }}
             {{- if or (index .Values "backups" "gcs" "secrets") (index .Values "backups" "gcs" "envSecrets") }}
               {{- if or (index .Values "backups" "gcs" "secrets" "GOOGLE_APPLICATION_CREDENTIALS") (index .Values "backups" "gcs" "envSecrets" "GOOGLE_APPLICATION_CREDENTIALS") }}
@@ -501,6 +517,14 @@ spec:
         securityContext:
 {{ toYaml .Values.containerSecurityContext | indent 10}}
       volumes:
+        {{- if (and .Values.openbao .Values.openbao.enabled) }}
+        - name: openbao-secrets
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: weaviate
+        {{- end }}
         - name: weaviate-config
           configMap:
             {{ if .Values.custom_config_map.enabled }}name: {{ .Values.custom_config_map.name }} {{ else }}name: weaviate-config{{ end }}

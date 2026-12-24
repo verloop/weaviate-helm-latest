@@ -111,6 +111,12 @@ containerSecurityContext: {}
 # By default, use the default ServiceAccount
 serviceAccountName:
 
+# OpenBao (optional): read the cluster API basic-auth from OpenBao through the Secrets Store CSI driver
+# instead of a Kubernetes Secret. Needs serviceAccountName and an OpenBao role bound to it.
+# See values_indiaprod.yaml.
+openbao:
+  enabled: false
+
 # Kubernetes Cluster domain name, used for resolving intra-cluster requests, i.e
 # between instances of weaviate.
 # Note: The final '.' on the end of the hostname makes it a FQDN, and is required for
